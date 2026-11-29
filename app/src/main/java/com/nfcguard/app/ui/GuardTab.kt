@@ -1,0 +1,434 @@
+package com.nfcguard.app.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Nfc
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.nfcguard.app.data.AppLinkStatus
+import com.nfcguard.app.data.AuditDecision
+import com.nfcguard.app.data.GuardAppSettings
+import com.nfcguard.app.data.ScanHistoryEntry
+import com.nfcguard.app.service.BackgroundServiceStatus
+import com.nfcguard.sdk.model.NfcPayloadType
+import com.nfcguard.sdk.model.NfcTagDetails
+import com.nfcguard.sdk.model.ParsedNdefRecord
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun GuardTab(
+    nfcSupported: Boolean,
+    nfcEnabled: Boolean,
+    settings: GuardAppSettings,
+    serviceStatus: BackgroundServiceStatus,
+    isDefaultBrowser: Boolean,
+    appLinkStatuses: List<AppLinkStatus>,
+    customDomainStatus: AppLinkStatus?,
+    customDomainNotFound: Boolean,
+    latestEntry: ScanHistoryEntry?,
+    onToggleBackgroundService: (Boolean) -> Unit,
+    onTogglePauseService: (Boolean) -> Unit,
+    onRequestBrowserRole: () -> Unit,
+    onCheckCustomDomain: (String) -> Unit,
+    onOpenAppLinkSettings: (String) -> Unit,
+    onOpenDefaultAppSettings: () -> Unit,
+    onOpenNfcSettings: () -> Unit,
+    onManualScan: (NfcTagDetails) -> Unit
+) {
+    var manualUri by remember { mutableStateOf("") }
+    var customDomainQuery by remember { mutableStateOf("") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        // Active NFC Status Card
+        val statusColor = when {
+            !nfcSupported -> MaterialTheme.colorScheme.surfaceVariant
+            nfcEnabled -> Color(0xFF1B5E20).copy(alpha = 0.12f)
+            else -> Color(0xFFEF6C00).copy(alpha = 0.14f)
+        }
+        Card(
+            colors = CardDefaults.cardColors(containerColor = statusColor),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = when {
+                            !nfcSupported -> Icons.Rounded.Nfc
+                            nfcEnabled -> Icons.Rounded.Security
+                            else -> Icons.Rounded.Warning
+                        },
+                        contentDescription = null,
+                        tint = when {
+                            !nfcSupported -> MaterialTheme.colorScheme.onSurfaceVariant
+                            nfcEnabled -> Color(0xFF2E7D32)
+                            else -> Color(0xFFEF6C00)
+                        },
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Column {
+                        Text(
+                            text = when {
+                                !nfcSupported -> "NFC Hardware Unavailable"
+                                nfcEnabled && serviceStatus.isRunning && !serviceStatus.isPaused ->
+                                    "NFC Guard Active"
+                                nfcEnabled && serviceStatus.isPaused ->
+                                    "NFC Guard Paused"
+                                nfcEnabled -> "NFC Ready (Foreground Only)"
+                                else -> "NFC Is Turned Off"
+                            },
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = when {
+                                !nfcSupported -> "This device does not report NFC hardware."
+                                nfcEnabled -> "Tags are scanned and require your permission before opening."
+                                else -> "Turn on NFC in Android Settings to scan physical tags."
+                            },
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+
+                if (nfcSupported && !nfcEnabled) {
+                    OutlinedButton(onClick = onOpenNfcSettings) {
+                        Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.size(6.dp))
+                        Text("Open NFC Settings")
+                    }
+                }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    AssistChip(
+                        onClick = {},
+                        label = {
+                            Text(if (settings.useReaderMode) "Reader Mode" else "Foreground Dispatch")
+                        }
+                    )
+                    AssistChip(
+                        onClick = {},
+                        label = { Text(settings.onlineProvider.label.substringBefore(" (")) }
+                    )
+                    if (settings.bypassPaymentTags) {
+                        AssistChip(onClick = {}, label = { Text("Payment-Safe") })
+                    }
+                    if (settings.blockExecutionWhenCritical) {
+                        AssistChip(onClick = {}, label = { Text("Critical Blocked") })
+                    }
+                }
+            }
+        }
+
+        // Background Interception Readiness Card
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(
+                            text = "Background Gatekeeper Service",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = when {
+                                !serviceStatus.isRunning -> "Stopped • Background alerts inactive"
+                                serviceStatus.isPaused -> "Paused • Tags pass through directly"
+                                else -> "Active • Blocked: ${serviceStatus.blockedCount} | Allowed: ${serviceStatus.allowedCount}"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = serviceStatus.isRunning,
+                        onCheckedChange = onToggleBackgroundService
+                    )
+                }
+
+                if (serviceStatus.isRunning) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Pause interception temporarily", style = MaterialTheme.typography.bodySmall)
+                        Switch(
+                            checked = serviceStatus.isPaused,
+                            onCheckedChange = onTogglePauseService
+                        )
+                    }
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        imageVector = if (isDefaultBrowser) Icons.Rounded.CheckCircle else Icons.Rounded.Warning,
+                        contentDescription = null,
+                        tint = if (isDefaultBrowser) Color(0xFF2E7D32) else Color(0xFFEF6C00),
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = if (isDefaultBrowser) {
+                            "Web-Link Guard Active: Background https:// NFC tags are intercepted before opening your browser."
+                        } else {
+                            "Action Required for Background Links: Android sends https:// NFC tags straight to your default browser unless NFC Guard is set as your Link/Browser Guard."
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (isDefaultBrowser) Color(0xFF2E7D32) else Color(0xFFEF6C00)
+                    )
+                }
+
+                if (!isDefaultBrowser) {
+                    Button(
+                        onClick = onRequestBrowserRole,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Set NFC Guard as Background Link Guard")
+                    }
+                }
+
+                OutlinedButton(
+                    onClick = onOpenDefaultAppSettings,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("App Info & Default App Settings")
+                }
+            }
+        }
+
+        // App Links Direct-Open Guard (Instagram, YouTube, etc. + Custom Domain Checker)
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Installed App Links (Bypass Protection)",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = "Apps with \"Open supported links\" ON open directly before NFC Guard. Tap Configure and turn OFF \"Open supported links\"—NFC Guard still opens that app after scanning.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                appLinkStatuses.forEach { item ->
+                    AppLinkRow(item = item, onConfigure = onOpenAppLinkSettings)
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = customDomainQuery,
+                        onValueChange = { customDomainQuery = it },
+                        label = { Text("Check another domain (e.g. threads.net)") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = { onCheckCustomDomain(customDomainQuery) },
+                        enabled = customDomainQuery.isNotBlank()
+                    ) {
+                        Icon(Icons.Rounded.Search, contentDescription = "Check domain")
+                    }
+                }
+                if (customDomainStatus != null) {
+                    AppLinkRow(item = customDomainStatus, onConfigure = onOpenAppLinkSettings)
+                } else if (customDomainNotFound) {
+                    Text(
+                        text = "No dedicated native app claims that domain directly; Link Guard handles it.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFF2E7D32)
+                    )
+                }
+            }
+        }
+
+        // Latest Decision Banner
+        if (latestEntry != null) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Last Scan: ${latestEntry.decision.name} • ${latestEntry.overallRisk.label}",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = if (latestEntry.decision == AuditDecision.ALLOWED) {
+                            Color(0xFF2E7D32)
+                        } else {
+                            Color(0xFFC62828)
+                        }
+                    )
+                    Text(latestEntry.primaryAction, style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        text = latestEntry.executionNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // Manual URL / URI Security Check Utility
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Manual Link / Payload Scanner",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                OutlinedTextField(
+                    value = manualUri,
+                    onValueChange = { manualUri = it },
+                    placeholder = { Text("https://example.com or intent:...") },
+                    label = { Text("Paste URI or payload to scan") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        val trimmed = manualUri.trim()
+                        if (trimmed.isNotEmpty()) {
+                            onManualScan(manualUriTag(trimmed))
+                        }
+                    },
+                    enabled = manualUri.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Rounded.Security, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text("Scan Payload")
+                }
+            }
+        }
+
+        Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun AppLinkRow(
+    item: AppLinkStatus,
+    onConfigure: (String) -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+                text = "${item.appLabel} (${item.domain})",
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = if (item.interceptedByGuard) {
+                    "Scanned by NFC Guard first"
+                } else {
+                    "Opens directly (bypasses NFC Guard)"
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (item.interceptedByGuard) Color(0xFF2E7D32) else Color(0xFFEF6C00)
+            )
+        }
+        if (!item.interceptedByGuard && item.handlerPackage != null) {
+            OutlinedButton(onClick = { onConfigure(item.handlerPackage) }) {
+                Text("Configure")
+            }
+        } else {
+            Icon(
+                imageVector = Icons.Rounded.CheckCircle,
+                contentDescription = "Protected",
+                tint = Color(0xFF2E7D32),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+private fun manualUriTag(uri: String) = NfcTagDetails(
+    tagIdHex = "Manual Check",
+    techList = listOf("URI"),
+    ndefMessageSizeBytes = uri.length,
+    isNdefFormatted = true,
+    records = listOf(
+        ParsedNdefRecord(
+            index = 0,
+            tnf = 1,
+            tnfLabel = "TNF_WELL_KNOWN",
+            typeName = "RTD_URI (U)",
+            payloadType = NfcPayloadType.URI,
+            summary = uri,
+            uri = uri,
+            payloadSizeBytes = uri.length
+        )
+    )
+)
