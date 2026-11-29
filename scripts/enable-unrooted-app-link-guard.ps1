@@ -11,6 +11,7 @@
 param(
     [string[]]$Packages = @(
         "com.instagram.android",
+        "com.instagram.lite",
         "com.google.android.youtube",
         "com.facebook.katana",
         "com.twitter.android",
@@ -39,6 +40,9 @@ if (-not $adb) {
 
 Write-Host "Setting NFC Guard as Browser/Link Guard role..."
 & $adb shell cmd role add-role-holder android.app.role.BROWSER com.nfcguard.app
+
+Write-Host "Current Browser role holders:"
+& $adb shell cmd role get-role-holders android.app.role.BROWSER
 
 $installed = & $adb shell pm list packages | ForEach-Object { $_.Replace("package:", "").Trim() }
 

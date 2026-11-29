@@ -154,8 +154,8 @@ object LocalHeuristicScanner {
         if (!isTrusted) {
             findings += ScanFinding(
                 code = "EXTERNAL_AAR_LAUNCH",
-                title = "Requests External App Launch",
-                description = "Android Application Record targets external package '$pkg'. Confirm you want to hand off to this app.",
+                title = "Requests External App Launch (AAR)",
+                description = "Android Application Record targets external package '$pkg'. Note: on unrooted Android, tags containing an AAR skip background link guards and launch '$pkg' directly unless the AAR is removed.",
                 severity = RiskLevel.MEDIUM,
                 recordIndex = recordIndex
             )

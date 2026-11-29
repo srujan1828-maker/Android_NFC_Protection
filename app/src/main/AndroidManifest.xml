@@ -18,6 +18,43 @@
             <category android:name="android.intent.category.BROWSABLE" />
             <data android:scheme="https" />
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="instagram" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="fb" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="youtube" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="vnd.youtube" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="spotify" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="twitter" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="whatsapp" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="tg" />
+        </intent>
     </queries>
 
     <application
@@ -62,6 +99,20 @@
                 <data android:scheme="mailto" />
                 <data android:scheme="market" />
                 <data android:scheme="file" />
+                <data android:scheme="instagram" />
+                <data android:scheme="instagr" />
+                <data android:scheme="fb" />
+                <data android:scheme="youtube" />
+                <data android:scheme="vnd.youtube" />
+                <data android:scheme="spotify" />
+                <data android:scheme="twitter" />
+                <data android:scheme="tiktok" />
+                <data android:scheme="snssdk1233" />
+                <data android:scheme="whatsapp" />
+                <data android:scheme="tg" />
+                <data android:scheme="barcelona" />
+                <data android:scheme="snapchat" />
+                <data android:scheme="discord" />
             </intent-filter>
 
             <intent-filter android:priority="1000">

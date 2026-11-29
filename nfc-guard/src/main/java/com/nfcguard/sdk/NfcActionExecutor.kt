@@ -48,7 +48,9 @@ object NfcActionExecutor {
                     parsedUri.scheme.equals("https", ignoreCase = true)
 
                 val viewIntent = Intent(Intent.ACTION_VIEW, parsedUri).apply {
-                    addCategory(Intent.CATEGORY_BROWSABLE)
+                    if (isWeb) {
+                        addCategory(Intent.CATEGORY_BROWSABLE)
+                    }
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
 
@@ -81,10 +83,14 @@ object NfcActionExecutor {
                     NfcExecutionResult.LaunchedUri(firstUri)
                 } catch (_: ActivityNotFoundException) {
                     val fallback = Intent(Intent.ACTION_VIEW, parsedUri).apply {
-                        addCategory(Intent.CATEGORY_BROWSABLE)
+                        if (isWeb) {
+                            addCategory(Intent.CATEGORY_BROWSABLE)
+                        }
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
-                    findExternalBrowserPackage(context, parsedUri)?.let { fallback.setPackage(it) }
+                    if (isWeb) {
+                        findExternalBrowserPackage(context, parsedUri)?.let { fallback.setPackage(it) }
+                    }
                     context.startActivity(fallback)
                     NfcExecutionResult.LaunchedUri(firstUri)
                 }

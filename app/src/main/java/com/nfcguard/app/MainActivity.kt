@@ -27,6 +27,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -43,6 +44,7 @@ import com.nfcguard.app.data.BrowserForwardingHelper
 import com.nfcguard.app.data.BrowserOption
 import com.nfcguard.app.data.GuardAppSettings
 import com.nfcguard.app.data.ScanHistoryEntry
+import com.nfcguard.app.data.TagBackgroundDiagnosis
 import com.nfcguard.app.service.BackgroundServiceStatus
 import com.nfcguard.app.service.NfcGuardBackgroundService
 import com.nfcguard.app.ui.GuardTab
@@ -50,6 +52,8 @@ import com.nfcguard.app.ui.HistoryTab
 import com.nfcguard.app.ui.SettingsTab
 import com.nfcguard.sdk.NfcActionExecutor
 import com.nfcguard.sdk.NfcExecutionResult
+import com.nfcguard.sdk.NfcGuardUiState
+import com.nfcguard.sdk.model.NfcTagDetails
 import com.nfcguard.sdk.nfcGuard
 import com.nfcguard.sdk.ui.NfcGuardPermissionHost
 
@@ -68,6 +72,8 @@ class MainActivity : ComponentActivity() {
     private var appLinkStatusesState by mutableStateOf<List<AppLinkStatus>>(emptyList())
     private var customDomainStatusState by mutableStateOf<AppLinkStatus?>(null)
     private var customDomainNotFoundState by mutableStateOf(false)
+    private var lastScannedDetailsState by mutableStateOf<NfcTagDetails?>(null)
+    private var lastTagDiagnosisState by mutableStateOf<TagBackgroundDiagnosis?>(null)
     private val scanHistory = mutableStateListOf<ScanHistoryEntry>()
 
     private val notificationPermissionLauncher = registerForActivityResult(
@@ -167,6 +173,18 @@ class MainActivity : ComponentActivity() {
         setContent {
             MaterialTheme {
                 val serviceStatus by NfcGuardBackgroundService.status.collectAsState()
+                val guardUiState by nfcGuard.uiState.collectAsState()
+
+                LaunchedEffect(guardUiState) {
+                    val awaiting = guardUiState as? NfcGuardUiState.AwaitingPermission
+                    if (awaiting != null) {
+                        lastScannedDetailsState = awaiting.report.tagDetails
+                        lastTagDiagnosisState = BrowserForwardingHelper.diagnoseTagBackgroundInterception(
+                            this@MainActivity,
+                            awaiting.report.tagDetails
+                        )
+                    }
+                }
 
                 NfcGuardPermissionHost(guard = nfcGuard)
 
@@ -180,6 +198,7 @@ class MainActivity : ComponentActivity() {
                     appLinkStatuses = appLinkStatusesState,
                     customDomainStatus = customDomainStatusState,
                     customDomainNotFound = customDomainNotFoundState,
+                    lastTagDiagnosis = lastTagDiagnosisState,
                     history = scanHistory,
                     onToggleBackgroundService = { enable ->
                         val updated = appSettingsState.copy(backgroundServiceEnabled = enable)
@@ -225,10 +244,15 @@ class MainActivity : ComponentActivity() {
                         customDomainNotFoundState = (result == null)
                     },
                     onOpenAppLinkSettings = { pkg ->
-                        runCatching {
+                        val opened = runCatching {
                             startActivity(BrowserForwardingHelper.createOpenByDefaultSettingsIntent(pkg))
-                        }.onFailure {
-                            openAppDefaultSettings()
+                        }.isSuccess
+                        if (!opened) {
+                            runCatching {
+                                startActivity(BrowserForwardingHelper.createPackageDetailsSettingsIntent(pkg))
+                            }.onFailure {
+                                openAppDefaultSettings()
+                            }
                         }
                     },
                     onOpenDefaultAppSettings = { openAppDefaultSettings() },
@@ -267,6 +291,9 @@ class MainActivity : ComponentActivity() {
         isDefaultBrowserState = BrowserForwardingHelper.isDefaultBrowser(this)
         availableBrowsersState = BrowserForwardingHelper.listExternalBrowsers(this)
         appLinkStatusesState = BrowserForwardingHelper.inspectInstalledAppLinks(this)
+        lastScannedDetailsState?.let { details ->
+            lastTagDiagnosisState = BrowserForwardingHelper.diagnoseTagBackgroundInterception(this, details)
+        }
     }
 
     private fun startBackgroundServiceWithPermission() {
@@ -316,6 +343,7 @@ private fun NfcGuardAppShell(
     appLinkStatuses: List<AppLinkStatus>,
     customDomainStatus: AppLinkStatus?,
     customDomainNotFound: Boolean,
+    lastTagDiagnosis: TagBackgroundDiagnosis?,
     history: List<ScanHistoryEntry>,
     onToggleBackgroundService: (Boolean) -> Unit,
     onTogglePauseService: (Boolean) -> Unit,
@@ -365,6 +393,7 @@ private fun NfcGuardAppShell(
                     appLinkStatuses = appLinkStatuses,
                     customDomainStatus = customDomainStatus,
                     customDomainNotFound = customDomainNotFound,
+                    lastTagDiagnosis = lastTagDiagnosis,
                     latestEntry = history.firstOrNull(),
                     onToggleBackgroundService = onToggleBackgroundService,
                     onTogglePauseService = onTogglePauseService,

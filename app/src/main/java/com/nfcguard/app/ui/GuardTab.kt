@@ -47,6 +47,8 @@ import com.nfcguard.app.data.AppLinkStatus
 import com.nfcguard.app.data.AuditDecision
 import com.nfcguard.app.data.GuardAppSettings
 import com.nfcguard.app.data.ScanHistoryEntry
+import com.nfcguard.app.data.TagBackgroundDiagnosis
+import com.nfcguard.app.data.TagBypassSeverity
 import com.nfcguard.app.service.BackgroundServiceStatus
 import com.nfcguard.sdk.model.NfcPayloadType
 import com.nfcguard.sdk.model.NfcTagDetails
@@ -63,6 +65,7 @@ fun GuardTab(
     appLinkStatuses: List<AppLinkStatus>,
     customDomainStatus: AppLinkStatus?,
     customDomainNotFound: Boolean,
+    lastTagDiagnosis: TagBackgroundDiagnosis?,
     latestEntry: ScanHistoryEntry?,
     onToggleBackgroundService: (Boolean) -> Unit,
     onTogglePauseService: (Boolean) -> Unit,
@@ -258,6 +261,13 @@ fun GuardTab(
             }
         }
 
+        // Physical Tag Bypass Diagnostic Card
+        TagDiagnosticCard(
+            diagnosis = lastTagDiagnosis,
+            onRequestBrowserRole = onRequestBrowserRole,
+            onOpenAppLinkSettings = onOpenAppLinkSettings
+        )
+
         // App Links Direct-Open Guard (Instagram, YouTube, etc. + Custom Domain Checker)
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -415,6 +425,83 @@ private fun AppLinkRow(
                 tint = Color(0xFF2E7D32),
                 modifier = Modifier.size(20.dp)
             )
+        }
+    }
+}
+
+@Composable
+private fun TagDiagnosticCard(
+    diagnosis: TagBackgroundDiagnosis?,
+    onRequestBrowserRole: () -> Unit,
+    onOpenAppLinkSettings: (String) -> Unit
+) {
+    val containerColor = when (diagnosis?.severity) {
+        TagBypassSeverity.PROTECTED -> Color(0xFF1B5E20).copy(alpha = 0.08f)
+        TagBypassSeverity.AAR_LOCKED -> Color(0xFFC62828).copy(alpha = 0.10f)
+        TagBypassSeverity.APP_LINK_BYPASS,
+        TagBypassSeverity.NEEDS_BROWSER_ROLE,
+        TagBypassSeverity.CUSTOM_SCHEME -> Color(0xFFEF6C00).copy(alpha = 0.10f)
+        null -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+    }
+
+    Card(
+        colors = CardDefaults.cardColors(containerColor = containerColor),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = "Tap Tag Here to Diagnose Background Bypass",
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            if (diagnosis == null) {
+                Text(
+                    text = "If a tag still opens Instagram (or another app) directly while NFC Guard is closed, keep this screen open and tap that physical NFC tag once now. NFC Guard will inspect whether the tag has an AAR App-Lock, custom URI scheme, or OS App-Link bypass.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                val headlineColor = when (diagnosis.severity) {
+                    TagBypassSeverity.PROTECTED -> Color(0xFF2E7D32)
+                    TagBypassSeverity.AAR_LOCKED -> Color(0xFFC62828)
+                    else -> Color(0xFFEF6C00)
+                }
+                Text(
+                    text = diagnosis.headline,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = headlineColor
+                )
+                Text(
+                    text = "Tag Payload: ${diagnosis.scannedTarget}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = diagnosis.explanation,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (diagnosis.severity == TagBypassSeverity.APP_LINK_BYPASS && diagnosis.actionPackage != null) {
+                    Button(
+                        onClick = { onOpenAppLinkSettings(diagnosis.actionPackage) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Fix: Turn OFF \"Open supported links\" in App Settings")
+                    }
+                }
+                if (diagnosis.needsBrowserRole || diagnosis.severity == TagBypassSeverity.NEEDS_BROWSER_ROLE) {
+                    OutlinedButton(
+                        onClick = onRequestBrowserRole,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Set NFC Guard as Browser / Link Guard")
+                    }
+                }
+            }
         }
     }
 }
