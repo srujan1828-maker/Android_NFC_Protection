@@ -49,7 +49,7 @@
             android:taskAffinity="com.nfcguard.app.interceptor"
             android:theme="@style/Theme.NfcGuard.Translucent">
 
-            <intent-filter>
+            <intent-filter android:priority="1000">
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
@@ -64,7 +64,7 @@
                 <data android:scheme="file" />
             </intent-filter>
 
-            <intent-filter>
+            <intent-filter android:priority="1000">
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="*/*" />

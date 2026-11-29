@@ -14,11 +14,17 @@ data class BrowserOption(
     val appLabel: String
 )
 
+enum class AppLinkInterceptState {
+    PROTECTED_BY_GUARD,
+    NEEDS_BROWSER_ROLE,
+    BYPASSED_BY_APP
+}
+
 data class AppLinkStatus(
     val domain: String,
     val appLabel: String,
-    val handlerPackage: String?,
-    val interceptedByGuard: Boolean
+    val handlerPackage: String,
+    val interceptState: AppLinkInterceptState
 )
 
 /**
@@ -104,22 +110,30 @@ object BrowserForwardingHelper {
     fun inspectInstalledAppLinks(context: Context): List<AppLinkStatus> {
         val probeDomains = listOf(
             "www.instagram.com",
+            "instagram.com",
             "www.youtube.com",
+            "youtu.be",
             "www.facebook.com",
             "x.com",
+            "twitter.com",
             "open.spotify.com",
             "www.reddit.com",
             "www.tiktok.com",
             "maps.google.com",
+            "maps.app.goo.gl",
             "www.amazon.com",
+            "amzn.in",
             "wa.me",
             "t.me",
-            "www.linkedin.com"
+            "www.linkedin.com",
+            "www.threads.net",
+            "www.snapchat.com",
+            "discord.gg"
         )
         val genericBrowserPkgs = listExternalBrowsers(context).map { it.packageName }.toSet()
-        return probeDomains.mapNotNull { domain ->
-            inspectDomainAppLink(context, domain, genericBrowserPkgs)
-        }
+        return probeDomains
+            .mapNotNull { domain -> inspectDomainAppLink(context, domain, genericBrowserPkgs) }
+            .distinctBy { it.handlerPackage }
     }
 
     @Suppress("DEPRECATION")
@@ -160,11 +174,17 @@ object BrowserForwardingHelper {
         }
         val currentDefaultPkg = defaultResolved?.activityInfo?.packageName
 
+        val state = when (currentDefaultPkg) {
+            context.packageName -> AppLinkInterceptState.PROTECTED_BY_GUARD
+            dedicatedPkg -> AppLinkInterceptState.BYPASSED_BY_APP
+            else -> AppLinkInterceptState.NEEDS_BROWSER_ROLE
+        }
+
         return AppLinkStatus(
             domain = cleaned,
             appLabel = dedicatedLabel,
             handlerPackage = dedicatedPkg,
-            interceptedByGuard = currentDefaultPkg == context.packageName
+            interceptState = state
         )
     }
 

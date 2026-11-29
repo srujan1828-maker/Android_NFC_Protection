@@ -42,6 +42,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.nfcguard.app.data.AppLinkInterceptState
 import com.nfcguard.app.data.AppLinkStatus
 import com.nfcguard.app.data.AuditDecision
 import com.nfcguard.app.data.GuardAppSettings
@@ -389,17 +390,21 @@ private fun AppLinkRow(
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = FontWeight.Medium
             )
+            val (statusText, statusColor) = when (item.interceptState) {
+                AppLinkInterceptState.PROTECTED_BY_GUARD ->
+                    "Scanned by NFC Guard first" to Color(0xFF2E7D32)
+                AppLinkInterceptState.NEEDS_BROWSER_ROLE ->
+                    "App link off, but set NFC Guard as Link Guard above" to Color(0xFF1565C0)
+                AppLinkInterceptState.BYPASSED_BY_APP ->
+                    "Opens directly (tap Configure → turn OFF Open supported links)" to Color(0xFFEF6C00)
+            }
             Text(
-                text = if (item.interceptedByGuard) {
-                    "Scanned by NFC Guard first"
-                } else {
-                    "Opens directly (bypasses NFC Guard)"
-                },
+                text = statusText,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (item.interceptedByGuard) Color(0xFF2E7D32) else Color(0xFFEF6C00)
+                color = statusColor
             )
         }
-        if (!item.interceptedByGuard && item.handlerPackage != null) {
+        if (item.interceptState != AppLinkInterceptState.PROTECTED_BY_GUARD) {
             OutlinedButton(onClick = { onConfigure(item.handlerPackage) }) {
                 Text("Configure")
             }

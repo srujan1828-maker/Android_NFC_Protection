@@ -100,3 +100,11 @@ class LegacyActivity : AppCompatActivity() {
 ```bash
 ./gradlew :nfc-guard:testDebugUnitTest :nfc-guard:assembleRelease :app:assembleDebug :app:assembleRelease
 ```
+
+### Unrooted Android 12+ App-Link Setup (Optional ADB Helper)
+
+To let **NFC Guard** intercept verified App Links (e.g., Instagram, YouTube, Spotify) before those apps open directly—while still opening the native app after you approve—either tap **Configure** on each app in the **Guard** tab or run once over USB debugging:
+
+```powershell
+.\scripts\enable-unrooted-app-link-guard.ps1
+```
