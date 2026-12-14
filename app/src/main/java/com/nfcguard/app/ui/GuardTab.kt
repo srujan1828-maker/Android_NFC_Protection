@@ -74,6 +74,7 @@ fun GuardTab(
     onOpenAppLinkSettings: (String) -> Unit,
     onOpenDefaultAppSettings: () -> Unit,
     onOpenNfcSettings: () -> Unit,
+    onEnableReaderMode: () -> Unit,
     onManualScan: (NfcTagDetails) -> Unit
 ) {
     var manualUri by remember { mutableStateOf("") }
@@ -135,7 +136,8 @@ fun GuardTab(
                         Text(
                             text = when {
                                 !nfcSupported -> "This device does not report NFC hardware."
-                                nfcEnabled -> "Tags are scanned and require your permission before opening."
+                                nfcEnabled && settings.useReaderMode -> "Keep this screen open and tap the Instagram tag. Review the link and choose Allow or Deny."
+                                nfcEnabled -> "Enable Reader Mode here to review the tag before Android opens its link."
                                 else -> "Turn on NFC in Android Settings to scan physical tags."
                             },
                             style = MaterialTheme.typography.bodySmall
@@ -156,9 +158,10 @@ fun GuardTab(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     AssistChip(
-                        onClick = {},
+                        onClick = onEnableReaderMode,
+                        enabled = !settings.useReaderMode && nfcEnabled,
                         label = {
-                            Text(if (settings.useReaderMode) "Reader Mode" else "Foreground Dispatch")
+                            Text(if (settings.useReaderMode) "Reader Mode on" else "Enable Reader Mode")
                         }
                     )
                     AssistChip(
@@ -234,9 +237,9 @@ fun GuardTab(
                     )
                     Text(
                         text = if (isDefaultBrowser) {
-                            "Web-Link Guard Active: Background https:// NFC tags are intercepted before opening your browser."
+                            "NFC Guard is the default browser. Instagram can still open supported links directly. Check its link settings below."
                         } else {
-                            "Action Required for Background Links: Android sends https:// NFC tags straight to your default browser unless NFC Guard is set as your Link/Browser Guard."
+                            "For background web links on Android 16 or later, set NFC Guard as the default browser and turn off Open supported links in Instagram."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isDefaultBrowser) Color(0xFF2E7D32) else Color(0xFFEF6C00)

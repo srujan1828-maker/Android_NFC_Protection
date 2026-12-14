@@ -180,7 +180,7 @@ object BrowserForwardingHelper {
         if (host.isEmpty()) return null
 
         val probeUrls = if (hasFullHttpUrl) {
-            listOf(trimmed, "https://$host/", "https://$host/nfcguard_probe")
+            listOf(trimmed)
         } else {
             listOf("https://$host/nfcguard_probe", "https://$host/")
         }.distinct()
@@ -196,20 +196,20 @@ object BrowserForwardingHelper {
                 pm.queryIntentActivities(probe, PackageManager.MATCH_ALL)
             }
 
-            val dedicatedInfo = allHandlers.firstOrNull { info ->
-                val pkg = info.activityInfo?.packageName
-                pkg != null && pkg != context.packageName && pkg !in genericBrowserPkgs
-            } ?: return@mapNotNull null
-
-            val dedicatedPkg = dedicatedInfo.activityInfo.packageName
-            val dedicatedLabel = dedicatedInfo.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: dedicatedPkg
-
             val defaultResolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 pm.resolveActivity(probe, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
             } else {
                 pm.resolveActivity(probe, PackageManager.MATCH_DEFAULT_ONLY)
             }
             val currentDefaultPkg = defaultResolved?.activityInfo?.packageName
+
+            val dedicatedInfo = (listOfNotNull(defaultResolved) + allHandlers).firstOrNull { info ->
+                val pkg = info.activityInfo?.packageName
+                pkg != null && pkg != "android" && pkg != context.packageName && pkg !in genericBrowserPkgs
+            } ?: return@mapNotNull null
+
+            val dedicatedPkg = dedicatedInfo.activityInfo.packageName
+            val dedicatedLabel = dedicatedInfo.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() } ?: dedicatedPkg
 
             val state = when (currentDefaultPkg) {
                 context.packageName -> AppLinkInterceptState.PROTECTED_BY_GUARD

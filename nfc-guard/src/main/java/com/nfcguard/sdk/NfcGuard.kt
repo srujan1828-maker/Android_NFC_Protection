@@ -97,11 +97,10 @@ class NfcGuard(
      */
     fun updateConfig(newConfig: NfcGuardConfig) {
         val dispatchModeChanged = config.useReaderMode != newConfig.useReaderMode
+        val refreshInterception = isResumed && dispatchModeChanged
+        if (refreshInterception) disableNfcInterception()
         config = newConfig
-        if (isResumed && dispatchModeChanged) {
-            disableNfcInterception()
-            enableNfcInterception()
-        }
+        if (refreshInterception) enableNfcInterception()
     }
 
     /**

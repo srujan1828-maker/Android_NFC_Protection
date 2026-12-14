@@ -402,6 +402,7 @@ private fun NfcGuardAppShell(
                     onOpenAppLinkSettings = onOpenAppLinkSettings,
                     onOpenDefaultAppSettings = onOpenDefaultAppSettings,
                     onOpenNfcSettings = onOpenNfcSettings,
+                    onEnableReaderMode = { onUpdateSettings(settings.copy(useReaderMode = true)) },
                     onManualScan = onManualScan
                 )
                 AppDestination.HISTORY -> HistoryTab(
